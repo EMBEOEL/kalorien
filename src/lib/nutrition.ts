@@ -21,6 +21,10 @@ export function calculateTotals(entries: Entry[]) {
   );
 }
 
+export function calculateRemainingCalories(dailyCalories: number, consumedCalories: number, trainingCalories: number): number {
+  return dailyCalories - consumedCalories + trainingCalories;
+}
+
 export function formatMacro(value: number): string {
   return `${Number.isInteger(value) ? value : value.toFixed(1)} g`;
 }

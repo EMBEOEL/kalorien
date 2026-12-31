@@ -1,11 +1,13 @@
 import type { MetadataRoute } from 'next';
 
+export const dynamic = 'force-static';
+
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
     name: 'Kalorien – Dein Tagesüberblick',
     short_name: 'Kalorien',
-    description: 'Kalorien und Makros erfassen, Tagesziele erreichen und geräteübergreifend synchronisieren.',
+    description: 'Kalorien, Makros und Training lokal erfassen – offline und ohne Konto.',
     lang: 'de',
     start_url: '/',
     scope: '/',
