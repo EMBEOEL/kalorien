@@ -67,6 +67,26 @@ export const storedDrinkSchema = drinkSchema.extend({
   deletedAt: timestamp.optional(),
 });
 
+export const foodSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Bitte gib ein Lebensmittel ein.').max(120),
+    category: z.string().trim().min(1, 'Bitte wähle eine Kategorie.').max(60),
+    portion: z.string().trim().min(1, 'Bitte gib eine Portionsbezeichnung ein.').max(80),
+    calories: z.number().int('Kalorien müssen eine ganze Zahl sein.').min(0).max(100000),
+    protein: macro.default(0),
+    carbs: macro.default(0),
+    fat: macro.default(0),
+    waterMl: z.number().int().min(0).max(10000).default(0),
+  })
+  .strict();
+
+export const storedFoodSchema = foodSchema.extend({
+  id: identifier,
+  createdAt: timestamp,
+  updatedAt: timestamp,
+  deletedAt: timestamp.optional(),
+});
+
 export const settingsInputSchema = z
   .object({
     displayName: z.string().trim().max(60).default(''),
@@ -90,6 +110,16 @@ export const offlineDataSchema = z
     entries: z.array(storedEntrySchema).max(100000),
     activities: z.array(storedActivitySchema).max(100000),
     drinks: z.array(storedDrinkSchema).max(100000),
+    foods: z.array(storedFoodSchema).max(100000),
+  })
+  .strict();
+
+const offlineDataV2Schema = z
+  .object({
+    settings: settingsSchema,
+    entries: z.array(storedEntrySchema).max(100000),
+    activities: z.array(storedActivitySchema).max(100000),
+    drinks: z.array(storedDrinkSchema).max(100000),
   })
   .strict();
 
@@ -104,9 +134,18 @@ const legacyOfflineDataSchema = z
 export const offlineExportSchema = z
   .object({
     app: z.literal('kalorien'),
-    version: z.literal(2),
+    version: z.literal(3),
     exportedAt: timestamp,
     data: offlineDataSchema,
+  })
+  .strict();
+
+const offlineExportV2Schema = z
+  .object({
+    app: z.literal('kalorien'),
+    version: z.literal(2),
+    exportedAt: timestamp,
+    data: offlineDataV2Schema,
   })
   .strict();
 
@@ -135,14 +174,28 @@ export function parseOfflineExport(text: string): OfflineExport {
     }
     return {
       app: 'kalorien',
-      version: 2,
+      version: 3,
       exportedAt: legacy.data.exportedAt,
       data: {
         settings: { ...legacy.data.data.settings, dailyWaterMl: 2000 },
         entries: legacy.data.data.entries,
         activities: legacy.data.data.activities,
         drinks: [],
+        foods: [],
       },
+    };
+  }
+
+  if (version === 2) {
+    const previous = offlineExportV2Schema.safeParse(json);
+    if (!previous.success) {
+      throw new Error(previous.error.issues[0]?.message ?? 'Die Importdatei Version 2 ist ungültig.');
+    }
+    return {
+      app: 'kalorien',
+      version: 3,
+      exportedAt: previous.data.exportedAt,
+      data: { ...previous.data.data, foods: [] },
     };
   }
 

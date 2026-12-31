@@ -5,6 +5,8 @@ import type {
   DrinkInput,
   Entry,
   EntryInput,
+  Food,
+  FoodInput,
   ImportResult,
   OfflineData,
   OfflineExport,
@@ -15,14 +17,15 @@ import {
   activitySchema,
   drinkSchema,
   entrySchema,
+  foodSchema,
   parseOfflineExport,
   settingsInputSchema,
 } from '@/lib/validation';
 
 const DATABASE_NAME = 'kalorien-offline';
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 const SETTINGS_KEY = 'preferences';
-const STORES = ['entries', 'activities', 'drinks', 'settings'] as const;
+const STORES = ['entries', 'activities', 'drinks', 'foods', 'settings'] as const;
 
 type StoreName = (typeof STORES)[number];
 type SettingsRecord = Omit<Settings, 'dailyWaterMl'> & { dailyWaterMl?: number; key: typeof SETTINGS_KEY };
@@ -84,6 +87,9 @@ export class OfflineDatabase {
           if (!database.objectStoreNames.contains('drinks')) {
             database.createObjectStore('drinks', { keyPath: 'id' });
           }
+          if (!database.objectStoreNames.contains('foods')) {
+            database.createObjectStore('foods', { keyPath: 'id' });
+          }
           if (!database.objectStoreNames.contains('settings')) {
             database.createObjectStore('settings', { keyPath: 'key' });
           }
@@ -127,7 +133,7 @@ export class OfflineDatabase {
     await completion;
   }
 
-  private async markDeleted<T extends { updatedAt: string; deletedAt?: string }>(store: 'entries' | 'activities' | 'drinks', id: string): Promise<void> {
+  private async markDeleted<T extends { updatedAt: string; deletedAt?: string }>(store: 'entries' | 'activities' | 'drinks' | 'foods', id: string): Promise<void> {
     const database = await this.open();
     const transaction = database.transaction(store, 'readwrite');
     const completion = transactionResult(transaction);
@@ -151,16 +157,18 @@ export class OfflineDatabase {
   }
 
   async load(): Promise<OfflineData> {
-    const [entries, activities, drinks, settings] = await Promise.all([
+    const [entries, activities, drinks, foods, settings] = await Promise.all([
       this.readAll<Entry>('entries'),
       this.readAll<Activity>('activities'),
       this.readAll<Drink>('drinks'),
+      this.readAll<Food>('foods'),
       this.readSettings(),
     ]);
     return {
       entries: entries.filter((entry) => !entry.deletedAt).map((entry) => ({ ...entry, waterMl: entry.waterMl ?? 0 })),
       activities: activities.filter((activity) => !activity.deletedAt),
       drinks: drinks.filter((drink) => !drink.deletedAt),
+      foods: foods.filter((food) => !food.deletedAt),
       settings: settings ?? createDefaultSettings(),
     };
   }
@@ -207,6 +215,20 @@ export class OfflineDatabase {
     await this.markDeleted<Drink>('drinks', id);
   }
 
+  async saveFood(input: FoodInput, existing: Food | null = null): Promise<Food> {
+    const parsed = foodSchema.parse(input);
+    const now = nextTimestamp(existing?.updatedAt);
+    const food: Food = existing
+      ? { ...existing, ...parsed, updatedAt: now }
+      : { id: crypto.randomUUID(), ...parsed, createdAt: now, updatedAt: now };
+    await this.writeRecord('foods', food);
+    return food;
+  }
+
+  async deleteFood(id: string): Promise<void> {
+    await this.markDeleted<Food>('foods', id);
+  }
+
   async saveSettings(input: SettingsInput): Promise<Settings> {
     const parsed = settingsInputSchema.parse(input);
     const previous = await this.readSettings();
@@ -216,20 +238,22 @@ export class OfflineDatabase {
   }
 
   async exportData(): Promise<OfflineExport> {
-    const [entries, activities, drinks, settings] = await Promise.all([
+    const [entries, activities, drinks, foods, settings] = await Promise.all([
       this.readAll<Entry>('entries'),
       this.readAll<Activity>('activities'),
       this.readAll<Drink>('drinks'),
+      this.readAll<Food>('foods'),
       this.readSettings(),
     ]);
     return {
       app: 'kalorien',
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       data: {
         entries: entries.map((entry) => ({ ...entry, waterMl: entry.waterMl ?? 0 })),
         activities,
         drinks,
+        foods,
         settings: settings ?? createDefaultSettings(),
       },
     };
@@ -240,22 +264,25 @@ export class OfflineDatabase {
     assertUniqueIds(imported.entries, 'Einträgen');
     assertUniqueIds(imported.activities, 'Aktivitäten');
     assertUniqueIds(imported.drinks, 'Getränken');
+    assertUniqueIds(imported.foods, 'Lebensmitteln');
 
     const database = await this.open();
     const transaction = database.transaction([...STORES], 'readwrite');
     const completion = transactionResult(transaction);
 
     try {
-      const [existingEntries, existingActivities, existingDrinks, existingSettings] = await Promise.all([
+      const [existingEntries, existingActivities, existingDrinks, existingFoods, existingSettings] = await Promise.all([
         requestResult(transaction.objectStore('entries').getAll() as IDBRequest<Entry[]>),
         requestResult(transaction.objectStore('activities').getAll() as IDBRequest<Activity[]>),
         requestResult(transaction.objectStore('drinks').getAll() as IDBRequest<Drink[]>),
+        requestResult(transaction.objectStore('foods').getAll() as IDBRequest<Food[]>),
         requestResult(transaction.objectStore('settings').get(SETTINGS_KEY) as IDBRequest<SettingsRecord | undefined>),
       ]);
       const entryMap = new Map(existingEntries.map((entry) => [entry.id, entry]));
       const activityMap = new Map(existingActivities.map((activity) => [activity.id, activity]));
       const drinkMap = new Map(existingDrinks.map((drink) => [drink.id, drink]));
-      const result: ImportResult = { entries: 0, activities: 0, drinks: 0, settings: false };
+      const foodMap = new Map(existingFoods.map((food) => [food.id, food]));
+      const result: ImportResult = { entries: 0, activities: 0, drinks: 0, foods: 0, settings: false };
 
       for (const entry of imported.entries) {
         const current = entryMap.get(entry.id);
@@ -276,6 +303,13 @@ export class OfflineDatabase {
         if (!current || Date.parse(drink.updatedAt) > Date.parse(current.updatedAt)) {
           transaction.objectStore('drinks').put(drink);
           result.drinks += 1;
+        }
+      }
+      for (const food of imported.foods) {
+        const current = foodMap.get(food.id);
+        if (!current || Date.parse(food.updatedAt) > Date.parse(current.updatedAt)) {
+          transaction.objectStore('foods').put(food);
+          result.foods += 1;
         }
       }
       if (!existingSettings || Date.parse(imported.settings.updatedAt) > Date.parse(existingSettings.updatedAt)) {

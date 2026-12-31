@@ -9,6 +9,8 @@ import type {
   DrinkInput,
   Entry,
   EntryInput,
+  Food,
+  FoodInput,
   ImportResult,
   OfflineData,
   SettingsInput,
@@ -20,6 +22,7 @@ export function useOfflineData() {
     entries: [],
     activities: [],
     drinks: [],
+    foods: [],
   }));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -85,6 +88,17 @@ export function useOfflineData() {
     setData((current) => ({ ...current, drinks: current.drinks.filter((drink) => drink.id !== id) }));
   }, []);
 
+  const saveFood = useCallback(async (input: FoodInput, existing: Food | null = null) => {
+    const food = await offlineDatabase.saveFood(input, existing);
+    setData((current) => ({ ...current, foods: upsertRecord(current.foods, food) }));
+    return food;
+  }, []);
+
+  const removeFood = useCallback(async (id: string) => {
+    await offlineDatabase.deleteFood(id);
+    setData((current) => ({ ...current, foods: current.foods.filter((food) => food.id !== id) }));
+  }, []);
+
   const saveSettings = useCallback(async (input: SettingsInput) => {
     const settings = await offlineDatabase.saveSettings(input);
     setData((current) => ({ ...current, settings }));
@@ -107,6 +121,7 @@ export function useOfflineData() {
     entries: data.entries,
     activities: data.activities,
     drinks: data.drinks,
+    foods: data.foods,
     loading,
     error,
     clearError: () => setError(''),
@@ -117,6 +132,8 @@ export function useOfflineData() {
     removeActivity,
     saveDrink,
     removeDrink,
+    saveFood,
+    removeFood,
     saveSettings,
     exportData,
     importData,

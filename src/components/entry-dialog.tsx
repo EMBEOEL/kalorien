@@ -4,25 +4,26 @@ import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
 import { Icon } from '@/components/icon';
 import { currentTime, todayKey } from '@/lib/date';
 import { MEAL_LABELS, MEAL_ORDER } from '@/lib/nutrition';
-import type { Entry, EntryInput, Meal } from '@/lib/types';
+import type { Entry, EntryInput, Food, Meal } from '@/lib/types';
 import { entrySchema } from '@/lib/validation';
 
 type EntryDialogProps = {
   entry: Entry | null;
   defaultDate: string;
   defaultMeal: Meal;
+  template: Food | null;
   onClose: () => void;
   onSave: (input: EntryInput, existing: Entry | null) => Promise<Entry>;
   onSaved: (entry: Entry) => void;
 };
 
-export function EntryDialog({ entry, defaultDate, defaultMeal, onClose, onSave, onSaved }: EntryDialogProps) {
-  const [name, setName] = useState(entry?.name ?? '');
-  const [calories, setCalories] = useState(entry ? String(entry.calories) : '');
-  const [protein, setProtein] = useState(entry ? String(entry.protein) : '');
-  const [carbs, setCarbs] = useState(entry ? String(entry.carbs) : '');
-  const [fat, setFat] = useState(entry ? String(entry.fat) : '');
-  const [waterMl, setWaterMl] = useState(entry?.waterMl ? String(entry.waterMl) : '');
+export function EntryDialog({ entry, defaultDate, defaultMeal, template, onClose, onSave, onSaved }: EntryDialogProps) {
+  const [name, setName] = useState(entry?.name ?? template?.name ?? '');
+  const [calories, setCalories] = useState(entry ? String(entry.calories) : template ? String(template.calories) : '');
+  const [protein, setProtein] = useState(entry ? String(entry.protein) : template ? String(template.protein) : '');
+  const [carbs, setCarbs] = useState(entry ? String(entry.carbs) : template ? String(template.carbs) : '');
+  const [fat, setFat] = useState(entry ? String(entry.fat) : template ? String(template.fat) : '');
+  const [waterMl, setWaterMl] = useState(entry?.waterMl ? String(entry.waterMl) : template?.waterMl ? String(template.waterMl) : '');
   const [meal, setMeal] = useState<Meal>(entry?.meal ?? defaultMeal);
   const [consumedOn, setConsumedOn] = useState(entry?.consumedOn ?? defaultDate);
   const [consumedAt, setConsumedAt] = useState(entry?.consumedAt ?? currentTime());
@@ -85,6 +86,7 @@ export function EntryDialog({ entry, defaultDate, defaultMeal, onClose, onSave, 
           <button className="icon-button" type="button" onClick={onClose} disabled={submitting} aria-label="Dialog schließen"><Icon name="close" /></button>
         </div>
         <form onSubmit={submit} className="form-stack">
+          {template && !entry && <div className="form-success"><Icon name="check" size={17} /> Vorlage „{template.name}“ übernommen: Werte pro {template.portion}. Du kannst alle Angaben anpassen.</div>}
           <label className="field">
             <span>Bezeichnung</span>
             <input value={name} onChange={(event) => setName(event.target.value)} placeholder="z. B. Haferflocken mit Beeren" maxLength={120} required autoFocus />

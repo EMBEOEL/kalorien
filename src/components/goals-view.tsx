@@ -82,7 +82,7 @@ export function GoalsView({ settings, installPrompt, onInstall, onSave, onExport
     try {
       if (!window.confirm(`Daten aus „${file.name}“ mit den lokalen Daten zusammenführen? Bei gleicher ID gewinnt die jüngere Änderung.`)) return;
       const result = await onImport(await file.text());
-      setDataNotice(`Import abgeschlossen: ${result.entries} Einträge, ${result.activities} Trainingseinträge, ${result.drinks} Getränke, Einstellungen ${result.settings ? 'übernommen' : 'unverändert'}.`);
+      setDataNotice(`Import abgeschlossen: ${result.entries} Einträge, ${result.activities} Trainingseinträge, ${result.drinks} Getränke, ${result.foods} Lebensmittel, Einstellungen ${result.settings ? 'übernommen' : 'unverändert'}.`);
     } catch (requestError) {
       setDataError(requestError instanceof Error ? requestError.message : 'Der Import ist fehlgeschlagen.');
     } finally {

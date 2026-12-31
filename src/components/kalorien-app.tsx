@@ -4,19 +4,22 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityDialog } from '@/components/activity-dialog';
 import { DrinkDialog } from '@/components/drink-dialog';
 import { EntryDialog } from '@/components/entry-dialog';
+import { FoodDialog } from '@/components/food-dialog';
+import { FoodsView } from '@/components/foods-view';
 import { GoalsView } from '@/components/goals-view';
 import { HistoryView } from '@/components/history-view';
 import { Icon } from '@/components/icon';
 import { formatDate, formatShortDate, shiftDateKey, todayKey } from '@/lib/date';
 import { calculateRemainingCalories, calculateRemainingWater, calculateTotals, formatMacro, MEAL_LABELS, MEAL_ORDER } from '@/lib/nutrition';
 import type { BeforeInstallPromptEvent } from '@/lib/pwa';
-import type { Activity, Drink, Entry, Meal } from '@/lib/types';
+import type { Activity, Drink, Entry, Food, Meal } from '@/lib/types';
 import { useOfflineData } from '@/lib/use-offline-data';
 
-type View = 'day' | 'history' | 'goals';
-type EntryDialogState = { entry: Entry | null; meal: Meal } | null;
+type View = 'day' | 'foods' | 'history' | 'goals';
+type EntryDialogState = { entry: Entry | null; meal: Meal; template?: Food | null } | null;
 type ActivityDialogState = { activity: Activity | null } | null;
 type DrinkDialogState = { drink: Drink | null } | null;
+type FoodDialogState = { food: Food | null } | null;
 
 function suggestedMeal(): Meal {
   const hour = new Date().getHours();
@@ -41,6 +44,7 @@ export function KalorienApp() {
     entries,
     activities,
     drinks,
+    foods,
     loading,
     error: storageError,
     clearError,
@@ -51,6 +55,8 @@ export function KalorienApp() {
     removeActivity: deleteActivity,
     saveDrink: persistDrink,
     removeDrink: deleteDrink,
+    saveFood: persistFood,
+    removeFood: deleteFood,
     saveSettings: persistSettings,
     exportData,
     importData,
@@ -60,6 +66,7 @@ export function KalorienApp() {
   const [entryDialog, setEntryDialog] = useState<EntryDialogState>(null);
   const [activityDialog, setActivityDialog] = useState<ActivityDialogState>(null);
   const [drinkDialog, setDrinkDialog] = useState<DrinkDialogState>(null);
+  const [foodDialog, setFoodDialog] = useState<FoodDialogState>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -121,6 +128,7 @@ export function KalorienApp() {
   const closeEntryDialog = useCallback(() => setEntryDialog(null), []);
   const closeActivityDialog = useCallback(() => setActivityDialog(null), []);
   const closeDrinkDialog = useCallback(() => setDrinkDialog(null), []);
+  const closeFoodDialog = useCallback(() => setFoodDialog(null), []);
 
   function entrySaved(entry: Entry) {
     setSelectedDate(entry.consumedOn);
@@ -138,6 +146,16 @@ export function KalorienApp() {
     setSelectedDate(drink.consumedOn);
     setDrinkDialog(null);
     setNotice('Getränk lokal gespeichert.');
+  }
+
+  function foodSaved(food: Food) {
+    setFoodDialog(null);
+    setNotice(`„${food.name}“ lokal gespeichert.`);
+  }
+
+  function useFood(food: Food) {
+    setEntryDialog({ entry: null, meal: suggestedMeal(), template: food });
+    setView('day');
   }
 
   async function removeEntry(entry: Entry) {
@@ -170,6 +188,17 @@ export function KalorienApp() {
       setNotice('Getränk gelöscht.');
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Das Getränk konnte nicht gelöscht werden.');
+    }
+  }
+
+  async function removeFood(food: Food) {
+    if (!window.confirm(`„${food.name}“ wirklich aus dem Katalog löschen?`)) return;
+    setError('');
+    try {
+      await deleteFood(food.id);
+      setNotice('Lebensmittel gelöscht.');
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Das Lebensmittel konnte nicht gelöscht werden.');
     }
   }
 
@@ -228,6 +257,7 @@ export function KalorienApp() {
       <nav className="main-nav" aria-label="Hauptnavigation">
         <div className="container nav-inner">
           <button type="button" className={view === 'day' ? 'active' : ''} onClick={() => setView('day')}><Icon name="utensils" size={19} /><span>Tagebuch</span></button>
+          <button type="button" className={view === 'foods' ? 'active' : ''} onClick={() => setView('foods')}><Icon name="search" size={19} /><span>Lebensmittel</span></button>
           <button type="button" className={view === 'history' ? 'active' : ''} onClick={() => setView('history')}><Icon name="chart" size={19} /><span>Verlauf</span></button>
           <button type="button" className={view === 'goals' ? 'active' : ''} onClick={() => setView('goals')}><Icon name="target" size={19} /><span>Ziele & Daten</span></button>
         </div>
@@ -358,14 +388,16 @@ export function KalorienApp() {
           </div>
         )}
 
+        {view === 'foods' && <FoodsView foods={foods} onCreate={() => setFoodDialog({ food: null })} onEdit={(food) => setFoodDialog({ food })} onDelete={(food) => void removeFood(food)} onUse={useFood} />}
         {view === 'history' && <HistoryView entries={entries} dailyCalories={settings.dailyCalories} onSelectDate={selectDate} />}
         {view === 'goals' && <GoalsView settings={settings} installPrompt={installPrompt} onInstall={() => void installApp()} onSave={persistSettings} onExport={exportData} onImport={importData} />}
       </main>
 
-      <button type="button" className="mobile-add-fab" onClick={() => setEntryDialog({ entry: null, meal: suggestedMeal() })} aria-label="Eintrag hinzufügen"><Icon name="plus" size={25} /></button>
-      {entryDialog && <EntryDialog key={entryDialog.entry?.id ?? `new-${entryDialog.meal}`} entry={entryDialog.entry} defaultDate={selectedDate} defaultMeal={entryDialog.meal} onClose={closeEntryDialog} onSave={persistEntry} onSaved={entrySaved} />}
+      {view !== 'foods' && <button type="button" className="mobile-add-fab" onClick={() => setEntryDialog({ entry: null, meal: suggestedMeal() })} aria-label="Eintrag hinzufügen"><Icon name="plus" size={25} /></button>}
+      {entryDialog && <EntryDialog key={entryDialog.entry?.id ?? entryDialog.template?.id ?? `new-${entryDialog.meal}`} entry={entryDialog.entry} defaultDate={selectedDate} defaultMeal={entryDialog.meal} template={entryDialog.template ?? null} onClose={closeEntryDialog} onSave={persistEntry} onSaved={entrySaved} />}
       {activityDialog && <ActivityDialog key={activityDialog.activity?.id ?? 'new'} activity={activityDialog.activity} defaultDate={selectedDate} onClose={closeActivityDialog} onSave={persistActivity} onSaved={activitySaved} />}
       {drinkDialog && <DrinkDialog key={drinkDialog.drink?.id ?? 'new'} drink={drinkDialog.drink} defaultDate={selectedDate} onClose={closeDrinkDialog} onSave={persistDrink} onSaved={drinkSaved} />}
+      {foodDialog && <FoodDialog key={foodDialog.food?.id ?? 'new'} food={foodDialog.food} onClose={closeFoodDialog} onSave={persistFood} onSaved={foodSaved} />}
     </div>
   );
 }
