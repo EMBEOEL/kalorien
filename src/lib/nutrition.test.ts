@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lastDateKeys, shiftDateKey, toDateKey } from '@/lib/date';
-import { calculateRemainingCalories, calculateTotals, formatMacro } from '@/lib/nutrition';
+import { calculateRemainingCalories, calculateRemainingWater, calculateTotals, formatMacro } from '@/lib/nutrition';
 import type { Entry } from '@/lib/types';
 
 function entry(calories: number, protein: number, carbs: number, fat: number): Entry {
@@ -11,6 +11,7 @@ function entry(calories: number, protein: number, carbs: number, fat: number): E
     protein,
     carbs,
     fat,
+    waterMl: 0,
     meal: 'lunch',
     consumedOn: '2026-01-15',
     consumedAt: '12:00',
@@ -48,6 +49,12 @@ describe('Nährwertfunktionen', () => {
     expect(calculateRemainingCalories(2000, 1800, 200)).toBe(400);
     expect(calculateRemainingCalories(2000, 2300, 100)).toBe(-200);
     expect(calculateRemainingCalories(2000, 2300, 300)).toBe(0);
+  });
+
+  it('berechnet Wasserziel minus Getränke und Lebensmittel-Flüssigkeit', () => {
+    expect(calculateRemainingWater(2000, 500, 300)).toBe(1200);
+    expect(calculateRemainingWater(2000, 1800, 400)).toBe(-200);
+    expect(calculateRemainingWater(2000, 1500, 500)).toBe(0);
   });
 
   it('formatiert ganze und gebrochene Makrowerte', () => {

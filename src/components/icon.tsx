@@ -15,6 +15,7 @@ export type IconName =
   | 'check'
   | 'cloud'
   | 'database'
+  | 'drop'
   | 'upload'
   | 'offline'
   | 'download'
@@ -39,6 +40,7 @@ export function Icon({ name, size = 20, ...props }: IconProps) {
     check: <path d="m5 12 4 4L19 6" />,
     cloud: <path d="M17.5 19H6a4 4 0 0 1-.5-8 6.5 6.5 0 0 1 12.4-1.6A4.8 4.8 0 0 1 17.5 19Z" />,
     database: <><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7" /></>,
+    drop: <path d="M12 3S5 10.2 5 15a7 7 0 0 0 14 0c0-4.8-7-12-7-12Z" />,
     upload: <><path d="M12 16V4m-5 5 5-5 5 5" /><path d="M5 20h14" /></>,
     offline: <><path d="m3 3 18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 3-2M19 13a10 10 0 0 0-2-1.7M2 9a15 15 0 0 1 3-2M22 9a15 15 0 0 0-8-3.7" /><path d="M12 20h.01" /></>,
     download: <><path d="M12 3v12m-5-5 5 5 5-5" /><path d="M5 21h14" /></>,

@@ -1503,6 +1503,111 @@ svg {
   margin-top: 14px;
 }
 
+.water-section {
+  display: grid;
+  gap: 14px;
+}
+
+.water-section .section-heading {
+  margin-bottom: 0;
+}
+
+.water-card {
+  padding: 24px;
+  background: linear-gradient(135deg, #f1f8fc, #ffffff);
+  border-color: #dce8f0;
+}
+
+.water-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.water-card-heading h3 {
+  font-size: 34px;
+  line-height: 1.15;
+}
+
+.water-card-heading h3 small {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.water-card-heading p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.water-icon {
+  display: inline-grid;
+  width: 54px;
+  height: 54px;
+  flex: 0 0 auto;
+  place-items: center;
+  color: #3982b8;
+  background: #e3f0fa;
+  border-radius: 16px;
+}
+
+.water-track {
+  height: 10px;
+  margin: 20px 0;
+  overflow: hidden;
+  background: #e7eef2;
+  border-radius: 999px;
+}
+
+.water-track span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #63a9d8, #3982b8);
+  border-radius: inherit;
+  transition: width 300ms ease;
+}
+
+.water-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.water-stats span {
+  display: grid;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.water-stats strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.water-formula {
+  margin-top: 18px;
+  padding-top: 14px;
+  color: var(--muted);
+  font-size: 11px;
+  border-top: 1px solid #dce8f0;
+}
+
+.water-drink-card {
+  margin-top: 0;
+}
+
+.meal-icon.water {
+  color: #3982b8;
+  background: #e3f0fa;
+}
+
+.water-amount {
+  color: #3982b8 !important;
+}
+
 .settings-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(330px, 0.85fr);

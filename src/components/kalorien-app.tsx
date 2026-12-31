@@ -2,19 +2,21 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityDialog } from '@/components/activity-dialog';
+import { DrinkDialog } from '@/components/drink-dialog';
 import { EntryDialog } from '@/components/entry-dialog';
 import { GoalsView } from '@/components/goals-view';
 import { HistoryView } from '@/components/history-view';
 import { Icon } from '@/components/icon';
 import { formatDate, formatShortDate, shiftDateKey, todayKey } from '@/lib/date';
-import { calculateRemainingCalories, calculateTotals, formatMacro, MEAL_LABELS, MEAL_ORDER } from '@/lib/nutrition';
+import { calculateRemainingCalories, calculateRemainingWater, calculateTotals, formatMacro, MEAL_LABELS, MEAL_ORDER } from '@/lib/nutrition';
 import type { BeforeInstallPromptEvent } from '@/lib/pwa';
-import type { Activity, Entry, Meal } from '@/lib/types';
+import type { Activity, Drink, Entry, Meal } from '@/lib/types';
 import { useOfflineData } from '@/lib/use-offline-data';
 
 type View = 'day' | 'history' | 'goals';
 type EntryDialogState = { entry: Entry | null; meal: Meal } | null;
 type ActivityDialogState = { activity: Activity | null } | null;
+type DrinkDialogState = { drink: Drink | null } | null;
 
 function suggestedMeal(): Meal {
   const hour = new Date().getHours();
@@ -24,11 +26,21 @@ function suggestedMeal(): Meal {
   return 'snack';
 }
 
+function entryDetails(entry: Entry): string {
+  const details: string[] = [];
+  if (entry.protein > 0 || entry.carbs > 0 || entry.fat > 0) {
+    details.push(`P ${formatMacro(entry.protein)} · K ${formatMacro(entry.carbs)} · F ${formatMacro(entry.fat)}`);
+  }
+  if (entry.waterMl > 0) details.push(`Wasser ${entry.waterMl.toLocaleString('de-DE')} ml`);
+  return details.length > 0 ? details.join(' · ') : 'Keine Zusatzangaben';
+}
+
 export function KalorienApp() {
   const {
     settings,
     entries,
     activities,
+    drinks,
     loading,
     error: storageError,
     clearError,
@@ -37,6 +49,8 @@ export function KalorienApp() {
     removeEntry: deleteEntry,
     saveActivity: persistActivity,
     removeActivity: deleteActivity,
+    saveDrink: persistDrink,
+    removeDrink: deleteDrink,
     saveSettings: persistSettings,
     exportData,
     importData,
@@ -45,6 +59,7 @@ export function KalorienApp() {
   const [selectedDate, setSelectedDate] = useState(todayKey());
   const [entryDialog, setEntryDialog] = useState<EntryDialogState>(null);
   const [activityDialog, setActivityDialog] = useState<ActivityDialogState>(null);
+  const [drinkDialog, setDrinkDialog] = useState<DrinkDialogState>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -90,13 +105,22 @@ export function KalorienApp() {
       .sort((first, second) => first.performedAt.localeCompare(second.performedAt) || first.createdAt.localeCompare(second.createdAt)),
     [activities, selectedDate],
   );
+  const dayDrinks = useMemo(
+    () => drinks
+      .filter((drink) => drink.consumedOn === selectedDate)
+      .sort((first, second) => first.consumedAt.localeCompare(second.consumedAt) || first.createdAt.localeCompare(second.createdAt)),
+    [drinks, selectedDate],
+  );
   const totals = useMemo(() => calculateTotals(dayEntries), [dayEntries]);
   const trainingCalories = useMemo(
     () => dayActivities.reduce((sum, activity) => sum + activity.calories, 0),
     [dayActivities],
   );
+  const drinkMl = useMemo(() => dayDrinks.reduce((sum, drink) => sum + drink.amountMl, 0), [dayDrinks]);
+  const foodWaterMl = useMemo(() => dayEntries.reduce((sum, entry) => sum + (entry.waterMl ?? 0), 0), [dayEntries]);
   const closeEntryDialog = useCallback(() => setEntryDialog(null), []);
   const closeActivityDialog = useCallback(() => setActivityDialog(null), []);
+  const closeDrinkDialog = useCallback(() => setDrinkDialog(null), []);
 
   function entrySaved(entry: Entry) {
     setSelectedDate(entry.consumedOn);
@@ -108,6 +132,12 @@ export function KalorienApp() {
     setSelectedDate(activity.performedOn);
     setActivityDialog(null);
     setNotice('Training lokal gespeichert.');
+  }
+
+  function drinkSaved(drink: Drink) {
+    setSelectedDate(drink.consumedOn);
+    setDrinkDialog(null);
+    setNotice('Getränk lokal gespeichert.');
   }
 
   async function removeEntry(entry: Entry) {
@@ -129,6 +159,17 @@ export function KalorienApp() {
       setNotice('Training gelöscht.');
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Das Training konnte nicht gelöscht werden.');
+    }
+  }
+
+  async function removeDrink(drink: Drink) {
+    if (!window.confirm(`„${drink.name}“ wirklich löschen?`)) return;
+    setError('');
+    try {
+      await deleteDrink(drink.id);
+      setNotice('Getränk gelöscht.');
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Das Getränk konnte nicht gelöscht werden.');
     }
   }
 
@@ -159,6 +200,10 @@ export function KalorienApp() {
   const formattedRemaining = `${remaining < 0 ? '−' : ''}${Math.abs(remaining).toLocaleString('de-DE')}`;
   const netCalories = totals.calories - trainingCalories;
   const progress = Math.min(100, Math.round((Math.max(0, netCalories) / settings.dailyCalories) * 100));
+  const remainingWater = calculateRemainingWater(settings.dailyWaterMl, drinkMl, foodWaterMl);
+  const formattedRemainingWater = `${remainingWater < 0 ? '−' : ''}${Math.abs(remainingWater).toLocaleString('de-DE')}`;
+  const totalWaterMl = drinkMl + foodWaterMl;
+  const waterProgress = Math.min(100, Math.round((Math.max(0, totalWaterMl) / settings.dailyWaterMl) * 100));
   const circumference = 2 * Math.PI * 54;
   const macroEnergy = totals.protein * 4 + totals.carbs * 4 + totals.fat * 9;
   const macroShare = (grams: number, factor: number) => macroEnergy > 0 ? (grams * factor / macroEnergy) * 100 : 0;
@@ -195,7 +240,7 @@ export function KalorienApp() {
         {view === 'day' && (
           <div className="view-stack">
             <section className="day-heading">
-              <div><span className="eyebrow">{isToday ? 'DEIN HEUTIGER TAG' : 'DEIN TAGESBUCH'}</span><h1>{isToday ? (firstName ? `Guten Tag, ${firstName}.` : 'Guten Tag.') : formatDate(selectedDate)}</h1><p>{isToday ? formatDate(selectedDate) : 'Deine Mahlzeiten und Aktivitäten im Überblick.'}</p></div>
+              <div><span className="eyebrow">{isToday ? 'DEIN HEUTIGER TAG' : 'DEIN TAGESBUCH'}</span><h1>{isToday ? (firstName ? `Guten Tag, ${firstName}.` : 'Guten Tag.') : formatDate(selectedDate)}</h1><p>{isToday ? formatDate(selectedDate) : 'Deine Mahlzeiten, Getränke und Aktivitäten im Überblick.'}</p></div>
               <button type="button" className="button button-primary add-entry-button" onClick={() => setEntryDialog({ entry: null, meal: suggestedMeal() })}><Icon name="plus" size={19} /> Eintrag hinzufügen</button>
             </section>
 
@@ -252,6 +297,36 @@ export function KalorienApp() {
               </article>
             </section>
 
+            <section className="meals-section water-section">
+              <div className="section-heading"><h2>Wasser</h2><span>{totalWaterMl.toLocaleString('de-DE')} von {settings.dailyWaterMl.toLocaleString('de-DE')} ml</span></div>
+              <article className="content-card water-card">
+                <div className="water-card-heading">
+                  <div><span className="eyebrow">WASSERBILANZ</span><h3 className={remainingWater < 0 ? 'text-over' : ''}>{formattedRemainingWater} <small>ml</small></h3><p>{remainingWater >= 0 ? 'verbleibend' : 'über deinem Wasserziel'}</p></div>
+                  <span className="water-icon"><Icon name="drop" size={27} /></span>
+                </div>
+                <div className="water-track" role="progressbar" aria-label="Wasserziel erreicht" aria-valuemin={0} aria-valuemax={100} aria-valuenow={waterProgress}><span style={{ width: `${waterProgress}%` }} /></div>
+                <div className="water-stats"><span>Getränke<strong>{drinkMl.toLocaleString('de-DE')} ml</strong></span><span>Lebensmittel<strong>{foodWaterMl.toLocaleString('de-DE')} ml</strong></span><span>Ziel<strong>{settings.dailyWaterMl.toLocaleString('de-DE')} ml</strong></span></div>
+                <p className="water-formula">Wasserziel − Getränke − Flüssigkeit aus Lebensmitteln = verbleibende Menge.</p>
+              </article>
+              <article className="content-card meal-card water-drink-card">
+                <div className="meal-header"><div><span className="meal-icon water"><Icon name="drop" size={19} /></span><h3>Getränke</h3><span className="meal-calories">{dayDrinks.length === 0 ? 'Noch keine Getränke' : `${dayDrinks.length} ${dayDrinks.length === 1 ? 'Eintrag' : 'Einträge'}`}</span></div><button type="button" className="icon-button" onClick={() => setDrinkDialog({ drink: null })} aria-label="Getränk hinzufügen"><Icon name="plus" size={19} /></button></div>
+                {dayDrinks.length === 0 ? (
+                  <button type="button" className="meal-empty" onClick={() => setDrinkDialog({ drink: null })}><Icon name="plus" size={16} /> Getränk erfassen</button>
+                ) : (
+                  <div className="entry-list">
+                    {dayDrinks.map((drink) => (
+                      <div className="entry-row" key={drink.id}>
+                        <span className="entry-time">{drink.consumedAt}</span>
+                        <div className="entry-copy"><strong>{drink.name}</strong><span>Getränk</span></div>
+                        <strong className="entry-calories water-amount">{drink.amountMl.toLocaleString('de-DE')} <small>ml</small></strong>
+                        <div className="entry-actions"><button type="button" className="icon-button" onClick={() => setDrinkDialog({ drink })} aria-label={`${drink.name} bearbeiten`}><Icon name="edit" size={17} /></button><button type="button" className="icon-button delete-button" onClick={() => void removeDrink(drink)} aria-label={`${drink.name} löschen`}><Icon name="trash" size={17} /></button></div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </article>
+            </section>
+
             <section className="meals-section">
               <div className="section-heading"><h2>Mahlzeiten</h2><span>{dayEntries.length} {dayEntries.length === 1 ? 'Eintrag' : 'Einträge'}</span></div>
               <div className="meal-list">
@@ -268,7 +343,7 @@ export function KalorienApp() {
                           {mealEntries.map((entry) => (
                             <div className="entry-row" key={entry.id}>
                               <span className="entry-time">{entry.consumedAt}</span>
-                              <div className="entry-copy"><strong>{entry.name}</strong><span>{entry.protein > 0 || entry.carbs > 0 || entry.fat > 0 ? `P ${formatMacro(entry.protein)} · K ${formatMacro(entry.carbs)} · F ${formatMacro(entry.fat)}` : 'Keine Makros erfasst'}</span></div>
+                              <div className="entry-copy"><strong>{entry.name}</strong><span>{entryDetails(entry)}</span></div>
                               <strong className="entry-calories">{entry.calories.toLocaleString('de-DE')} <small>kcal</small></strong>
                               <div className="entry-actions"><button type="button" className="icon-button" onClick={() => setEntryDialog({ entry, meal: entry.meal })} aria-label={`${entry.name} bearbeiten`}><Icon name="edit" size={17} /></button><button type="button" className="icon-button delete-button" onClick={() => void removeEntry(entry)} aria-label={`${entry.name} löschen`}><Icon name="trash" size={17} /></button></div>
                             </div>
@@ -290,6 +365,7 @@ export function KalorienApp() {
       <button type="button" className="mobile-add-fab" onClick={() => setEntryDialog({ entry: null, meal: suggestedMeal() })} aria-label="Eintrag hinzufügen"><Icon name="plus" size={25} /></button>
       {entryDialog && <EntryDialog key={entryDialog.entry?.id ?? `new-${entryDialog.meal}`} entry={entryDialog.entry} defaultDate={selectedDate} defaultMeal={entryDialog.meal} onClose={closeEntryDialog} onSave={persistEntry} onSaved={entrySaved} />}
       {activityDialog && <ActivityDialog key={activityDialog.activity?.id ?? 'new'} activity={activityDialog.activity} defaultDate={selectedDate} onClose={closeActivityDialog} onSave={persistActivity} onSaved={activitySaved} />}
+      {drinkDialog && <DrinkDialog key={drinkDialog.drink?.id ?? 'new'} drink={drinkDialog.drink} defaultDate={selectedDate} onClose={closeDrinkDialog} onSave={persistDrink} onSaved={drinkSaved} />}
     </div>
   );
 }

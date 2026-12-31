@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MEALS } from '@/lib/types';
+import { MEALS, type OfflineExport } from '@/lib/types';
 
 export function isDateKey(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -20,6 +20,7 @@ export const entrySchema = z
     protein: macro.default(0),
     carbs: macro.default(0),
     fat: macro.default(0),
+    waterMl: z.number().int().min(0).max(10000).default(0),
     meal: z.enum(MEALS),
     consumedOn: date,
     consumedAt: time,
@@ -50,14 +51,32 @@ export const storedActivitySchema = activitySchema.extend({
   deletedAt: timestamp.optional(),
 });
 
+export const drinkSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Bitte gib ein Getränk ein.').max(120),
+    amountMl: z.number().int('Die Menge muss eine ganze Zahl sein.').min(1).max(10000),
+    consumedOn: date,
+    consumedAt: time,
+  })
+  .strict();
+
+export const storedDrinkSchema = drinkSchema.extend({
+  id: identifier,
+  createdAt: timestamp,
+  updatedAt: timestamp,
+  deletedAt: timestamp.optional(),
+});
+
 export const settingsInputSchema = z
   .object({
     displayName: z.string().trim().max(60).default(''),
     dailyCalories: z.number().int().min(500, 'Das Tagesziel muss mindestens 500 kcal betragen.').max(20000),
+    dailyWaterMl: z.number().int().min(100, 'Das Wasserziel muss mindestens 100 ml betragen.').max(10000),
   })
   .strict();
 
 export const settingsSchema = settingsInputSchema.extend({ updatedAt: timestamp });
+const legacySettingsSchema = settingsInputSchema.omit({ dailyWaterMl: true }).extend({ updatedAt: timestamp });
 
 export const goalSchema = z
   .object({
@@ -70,25 +89,63 @@ export const offlineDataSchema = z
     settings: settingsSchema,
     entries: z.array(storedEntrySchema).max(100000),
     activities: z.array(storedActivitySchema).max(100000),
+    drinks: z.array(storedDrinkSchema).max(100000),
+  })
+  .strict();
+
+const legacyOfflineDataSchema = z
+  .object({
+    settings: legacySettingsSchema,
+    entries: z.array(storedEntrySchema).max(100000),
+    activities: z.array(storedActivitySchema).max(100000),
   })
   .strict();
 
 export const offlineExportSchema = z
   .object({
     app: z.literal('kalorien'),
-    version: z.literal(1),
+    version: z.literal(2),
     exportedAt: timestamp,
     data: offlineDataSchema,
   })
   .strict();
 
-export function parseOfflineExport(text: string) {
+const legacyOfflineExportSchema = z
+  .object({
+    app: z.literal('kalorien'),
+    version: z.literal(1),
+    exportedAt: timestamp,
+    data: legacyOfflineDataSchema,
+  })
+  .strict();
+
+export function parseOfflineExport(text: string): OfflineExport {
   let json: unknown;
   try {
     json = JSON.parse(text);
   } catch {
     throw new Error('Die Datei enthält kein gültiges JSON.');
   }
+
+  const version = typeof json === 'object' && json !== null && 'version' in json ? json.version : undefined;
+  if (version === 1) {
+    const legacy = legacyOfflineExportSchema.safeParse(json);
+    if (!legacy.success) {
+      throw new Error(legacy.error.issues[0]?.message ?? 'Die Importdatei Version 1 ist ungültig.');
+    }
+    return {
+      app: 'kalorien',
+      version: 2,
+      exportedAt: legacy.data.exportedAt,
+      data: {
+        settings: { ...legacy.data.data.settings, dailyWaterMl: 2000 },
+        entries: legacy.data.data.entries,
+        activities: legacy.data.data.activities,
+        drinks: [],
+      },
+    };
+  }
+
   const parsed = offlineExportSchema.safeParse(json);
   if (!parsed.success) {
     throw new Error(parsed.error.issues[0]?.message ?? 'Die Importdatei ist ungültig.');

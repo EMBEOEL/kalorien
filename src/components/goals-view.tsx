@@ -16,9 +16,6 @@ type GoalsViewProps = {
 };
 
 export function GoalsView({ settings, installPrompt, onInstall, onSave, onExport, onImport }: GoalsViewProps) {
-  const [displayName, setDisplayName] = useState(settings.displayName);
-  const [dailyCalories, setDailyCalories] = useState(String(settings.dailyCalories));
-  const [renderedUpdate, setRenderedUpdate] = useState(settings.updatedAt);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
@@ -26,22 +23,27 @@ export function GoalsView({ settings, installPrompt, onInstall, onSave, onExport
   const [dataNotice, setDataNotice] = useState('');
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  if (renderedUpdate !== settings.updatedAt) {
-    setRenderedUpdate(settings.updatedAt);
-    setDisplayName(settings.displayName);
-    setDailyCalories(String(settings.dailyCalories));
+  function setFormValue(name: string, value: string) {
+    const input = formRef.current?.elements.namedItem(name) as HTMLInputElement | null;
+    if (input) input.value = value;
     setSaved(false);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const formData = new FormData(event.currentTarget);
     setSaving(true);
     setError('');
     setSaved(false);
     try {
-      await onSave({ displayName, dailyCalories: Number(dailyCalories) });
+      await onSave({
+        displayName: String(formData.get('displayName') ?? ''),
+        dailyCalories: Number(formData.get('dailyCalories')),
+        dailyWaterMl: Number(formData.get('dailyWaterMl')),
+      });
       setSaved(true);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Die Einstellungen konnten nicht gespeichert werden.');
@@ -80,7 +82,7 @@ export function GoalsView({ settings, installPrompt, onInstall, onSave, onExport
     try {
       if (!window.confirm(`Daten aus „${file.name}“ mit den lokalen Daten zusammenführen? Bei gleicher ID gewinnt die jüngere Änderung.`)) return;
       const result = await onImport(await file.text());
-      setDataNotice(`Import abgeschlossen: ${result.entries} Einträge, ${result.activities} Trainingseinträge, Einstellungen ${result.settings ? 'übernommen' : 'unverändert'}.`);
+      setDataNotice(`Import abgeschlossen: ${result.entries} Einträge, ${result.activities} Trainingseinträge, ${result.drinks} Getränke, Einstellungen ${result.settings ? 'übernommen' : 'unverändert'}.`);
     } catch (requestError) {
       setDataError(requestError instanceof Error ? requestError.message : 'Der Import ist fehlgeschlagen.');
     } finally {
@@ -95,13 +97,14 @@ export function GoalsView({ settings, installPrompt, onInstall, onSave, onExport
       <div className="settings-grid">
         <section className="content-card settings-card">
           <span className="settings-icon"><Icon name="target" size={24} /></span>
-          <div className="card-heading"><div><h2>Profil und Kalorienziel</h2><p>Diese Angaben bleiben lokal auf diesem Gerät.</p></div></div>
-          <form onSubmit={submit} className="form-stack">
-            <label className="field"><span>Name <small>optional</small></span><input value={displayName} onChange={(event) => { setDisplayName(event.target.value); setSaved(false); }} placeholder="Wie sollen wir dich begrüßen?" maxLength={60} /></label>
-            <label className="field"><span>Dein Tagesziel</span><div className="input-suffix input-suffix-large"><input type="number" value={dailyCalories} onChange={(event) => { setDailyCalories(event.target.value); setSaved(false); }} min={500} max={20000} step={1} required /><span>kcal</span></div></label>
+          <div className="card-heading"><div><h2>Profil und Tagesziele</h2><p>Diese Angaben bleiben lokal auf diesem Gerät.</p></div></div>
+          <form key={settings.updatedAt} ref={formRef} onSubmit={submit} onChange={() => setSaved(false)} className="form-stack">
+            <label className="field"><span>Name <small>optional</small></span><input name="displayName" defaultValue={settings.displayName} placeholder="Wie sollen wir dich begrüßen?" maxLength={60} /></label>
+            <label className="field"><span>Dein Tagesziel</span><div className="input-suffix input-suffix-large"><input name="dailyCalories" type="number" defaultValue={settings.dailyCalories} min={500} max={20000} step={1} required /><span>kcal</span></div></label>
             <div className="goal-presets" aria-label="Schnellauswahl">
-              {[1500, 1800, 2000, 2500].map((value) => <button key={value} type="button" className={Number(dailyCalories) === value ? 'active' : ''} onClick={() => { setDailyCalories(String(value)); setSaved(false); }}>{value.toLocaleString('de-DE')}</button>)}
+              {[1500, 1800, 2000, 2500].map((value) => <button key={value} type="button" onClick={() => setFormValue('dailyCalories', String(value))}>{value.toLocaleString('de-DE')}</button>)}
             </div>
+            <label className="field"><span>Dein Wasserziel</span><div className="input-suffix input-suffix-large"><input name="dailyWaterMl" type="number" defaultValue={settings.dailyWaterMl} min={100} max={10000} step={1} required /><span>ml</span></div></label>
             {error && <div className="form-error" role="alert">{error}</div>}
             {saved && <div className="form-success" role="status"><Icon name="check" size={17} /> Lokal gespeichert.</div>}
             <button className="button button-primary" type="submit" disabled={saving}>{saving ? 'Speichern …' : 'Einstellungen speichern'}</button>

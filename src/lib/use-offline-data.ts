@@ -5,6 +5,8 @@ import { createDefaultSettings, offlineDatabase, upsertRecord } from '@/lib/offl
 import type {
   Activity,
   ActivityInput,
+  Drink,
+  DrinkInput,
   Entry,
   EntryInput,
   ImportResult,
@@ -17,6 +19,7 @@ export function useOfflineData() {
     settings: createDefaultSettings(),
     entries: [],
     activities: [],
+    drinks: [],
   }));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -71,6 +74,17 @@ export function useOfflineData() {
     setData((current) => ({ ...current, activities: current.activities.filter((activity) => activity.id !== id) }));
   }, []);
 
+  const saveDrink = useCallback(async (input: DrinkInput, existing: Drink | null = null) => {
+    const drink = await offlineDatabase.saveDrink(input, existing);
+    setData((current) => ({ ...current, drinks: upsertRecord(current.drinks, drink) }));
+    return drink;
+  }, []);
+
+  const removeDrink = useCallback(async (id: string) => {
+    await offlineDatabase.deleteDrink(id);
+    setData((current) => ({ ...current, drinks: current.drinks.filter((drink) => drink.id !== id) }));
+  }, []);
+
   const saveSettings = useCallback(async (input: SettingsInput) => {
     const settings = await offlineDatabase.saveSettings(input);
     setData((current) => ({ ...current, settings }));
@@ -92,6 +106,7 @@ export function useOfflineData() {
     settings: data.settings,
     entries: data.entries,
     activities: data.activities,
+    drinks: data.drinks,
     loading,
     error,
     clearError: () => setError(''),
@@ -100,6 +115,8 @@ export function useOfflineData() {
     removeEntry,
     saveActivity,
     removeActivity,
+    saveDrink,
+    removeDrink,
     saveSettings,
     exportData,
     importData,

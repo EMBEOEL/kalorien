@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: '/',
     name: 'Kalorien – Dein Tagesüberblick',
     short_name: 'Kalorien',
-    description: 'Kalorien, Makros und Training lokal erfassen – offline und ohne Konto.',
+    description: 'Kalorien, Wasser und Training lokal erfassen – offline und ohne Konto.',
     lang: 'de',
     start_url: '/',
     scope: '/',
