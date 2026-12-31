@@ -9,6 +9,7 @@ export type Entry = {
   protein: number;
   carbs: number;
   fat: number;
+  waterMl: number;
   meal: Meal;
   consumedOn: string;
   consumedAt: string;
@@ -23,6 +24,7 @@ export type EntryInput = {
   protein: number;
   carbs: number;
   fat: number;
+  waterMl: number;
   meal: Meal;
   consumedOn: string;
   consumedAt: string;
@@ -48,26 +50,47 @@ export type ActivityInput = {
   performedAt: string;
 };
 
+export type Drink = {
+  id: string;
+  name: string;
+  amountMl: number;
+  consumedOn: string;
+  consumedAt: string;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+};
+
+export type DrinkInput = {
+  name: string;
+  amountMl: number;
+  consumedOn: string;
+  consumedAt: string;
+};
+
 export type Settings = {
   displayName: string;
   dailyCalories: number;
+  dailyWaterMl: number;
   updatedAt: string;
 };
 
 export type SettingsInput = {
   displayName: string;
   dailyCalories: number;
+  dailyWaterMl: number;
 };
 
 export type OfflineData = {
   settings: Settings;
   entries: Entry[];
   activities: Activity[];
+  drinks: Drink[];
 };
 
 export type OfflineExport = {
   app: 'kalorien';
-  version: 1;
+  version: 2;
   exportedAt: string;
   data: OfflineData;
 };
@@ -75,5 +98,6 @@ export type OfflineExport = {
 export type ImportResult = {
   entries: number;
   activities: number;
+  drinks: number;
   settings: boolean;
 };

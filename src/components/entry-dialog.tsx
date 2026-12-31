@@ -22,6 +22,7 @@ export function EntryDialog({ entry, defaultDate, defaultMeal, onClose, onSave, 
   const [protein, setProtein] = useState(entry ? String(entry.protein) : '');
   const [carbs, setCarbs] = useState(entry ? String(entry.carbs) : '');
   const [fat, setFat] = useState(entry ? String(entry.fat) : '');
+  const [waterMl, setWaterMl] = useState(entry?.waterMl ? String(entry.waterMl) : '');
   const [meal, setMeal] = useState<Meal>(entry?.meal ?? defaultMeal);
   const [consumedOn, setConsumedOn] = useState(entry?.consumedOn ?? defaultDate);
   const [consumedAt, setConsumedAt] = useState(entry?.consumedAt ?? currentTime());
@@ -51,6 +52,7 @@ export function EntryDialog({ entry, defaultDate, defaultMeal, onClose, onSave, 
       protein: Number(protein || 0),
       carbs: Number(carbs || 0),
       fat: Number(fat || 0),
+      waterMl: Number(waterMl || 0),
       meal,
       consumedOn,
       consumedAt,
@@ -107,6 +109,8 @@ export function EntryDialog({ entry, defaultDate, defaultMeal, onClose, onSave, 
               <label className="field"><span>Fett</span><div className="input-suffix"><input type="number" value={fat} onChange={(event) => setFat(event.target.value)} placeholder="0" min={0} max={10000} step={0.1} /><span>g</span></div></label>
             </div>
           </fieldset>
+          <label className="field"><span>Flüssigkeit aus diesem Lebensmittel <small>optional</small></span><div className="input-suffix"><input type="number" value={waterMl} onChange={(event) => setWaterMl(event.target.value)} placeholder="0" min={0} max={10000} step={1} /><span>ml</span></div></label>
+          <p className="settings-note">Zum Beispiel bei Suppe, Obst oder anderen wasserreichen Lebensmitteln. Die Menge wird in deiner Wasserbilanz berücksichtigt.</p>
           <div className="form-grid form-grid-two">
             <label className="field"><span>Datum</span><input type="date" value={consumedOn} max={todayKey()} onChange={(event) => setConsumedOn(event.target.value)} required /></label>
             <label className="field"><span>Uhrzeit</span><input type="time" value={consumedAt} onChange={(event) => setConsumedAt(event.target.value)} required /></label>

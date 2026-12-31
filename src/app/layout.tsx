@@ -5,7 +5,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Kalorien – Dein Tagesüberblick',
-  description: 'Kalorien, Makros und Training lokal erfassen – offline und ohne Konto.',
+  description: 'Kalorien, Wasser und Training lokal erfassen – offline und ohne Konto.',
   applicationName: 'Kalorien',
   manifest: '/manifest.webmanifest',
   appleWebApp: { capable: true, statusBarStyle: 'default', title: 'Kalorien' },
