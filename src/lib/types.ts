@@ -1,4 +1,15 @@
 export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+export const FOOD_CATEGORIES = [
+  'Obst',
+  'Gemüse',
+  'Getreide & Beilagen',
+  'Milchprodukte',
+  'Fleisch & Fisch',
+  'Hülsenfrüchte',
+  'Nüsse & Samen',
+  'Süßigkeiten & Snacks',
+  'Sonstiges',
+] as const;
 
 export type Meal = (typeof MEALS)[number];
 
@@ -68,6 +79,32 @@ export type DrinkInput = {
   consumedAt: string;
 };
 
+export type Food = {
+  id: string;
+  name: string;
+  category: string;
+  portion: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  waterMl: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+};
+
+export type FoodInput = {
+  name: string;
+  category: string;
+  portion: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  waterMl: number;
+};
+
 export type Settings = {
   displayName: string;
   dailyCalories: number;
@@ -86,11 +123,12 @@ export type OfflineData = {
   entries: Entry[];
   activities: Activity[];
   drinks: Drink[];
+  foods: Food[];
 };
 
 export type OfflineExport = {
   app: 'kalorien';
-  version: 2;
+  version: 3;
   exportedAt: string;
   data: OfflineData;
 };
@@ -99,5 +137,6 @@ export type ImportResult = {
   entries: number;
   activities: number;
   drinks: number;
+  foods: number;
   settings: boolean;
 };

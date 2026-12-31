@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { OfflineExport } from '@/lib/types';
-import { activitySchema, drinkSchema, entrySchema, isDateKey, parseOfflineExport, settingsInputSchema } from '@/lib/validation';
+import { activitySchema, drinkSchema, entrySchema, foodSchema, isDateKey, parseOfflineExport, settingsInputSchema } from '@/lib/validation';
 
 const validExport: OfflineExport = {
   app: 'kalorien',
-  version: 2,
+  version: 3,
   exportedAt: '2026-01-15T12:00:00.000Z',
   data: {
     settings: { displayName: 'Max', dailyCalories: 2000, dailyWaterMl: 2500, updatedAt: '2026-01-15T12:00:00.000Z' },
@@ -40,6 +40,19 @@ const validExport: OfflineExport = {
       consumedAt: '09:00',
       createdAt: '2026-01-15T09:00:00.000Z',
       updatedAt: '2026-01-15T09:00:00.000Z',
+    }],
+    foods: [{
+      id: 'food-1',
+      name: 'Apfel',
+      category: 'Obst',
+      portion: '1 Stück (150 g)',
+      calories: 80,
+      protein: 0.5,
+      carbs: 20,
+      fat: 0.3,
+      waterMl: 120,
+      createdAt: '2026-01-15T10:00:00.000Z',
+      updatedAt: '2026-01-15T10:00:00.000Z',
     }],
   },
 };
@@ -121,6 +134,37 @@ describe('drinkSchema', () => {
   });
 });
 
+describe('foodSchema', () => {
+  const validFood = {
+    name: 'Apfel',
+    category: 'Obst',
+    portion: '1 Stück (150 g)',
+    calories: 80,
+    protein: 0.5,
+    carbs: 20,
+    fat: 0.3,
+    waterMl: 120,
+  };
+
+  it('akzeptiert eine vollständige Lebensmittelvorlage', () => {
+    expect(foodSchema.parse(validFood)).toEqual(validFood);
+  });
+
+  it('setzt fehlende Makros und Wasserwerte auf null', () => {
+    const result = foodSchema.parse({ name: 'Reis', category: 'Getreide & Beilagen', portion: '100 g', calories: 130 });
+    expect(result.protein).toBe(0);
+    expect(result.carbs).toBe(0);
+    expect(result.fat).toBe(0);
+    expect(result.waterMl).toBe(0);
+  });
+
+  it('verwirft fehlende Kategorien, Portionen und negative Werte', () => {
+    expect(foodSchema.safeParse({ ...validFood, category: '' }).success).toBe(false);
+    expect(foodSchema.safeParse({ ...validFood, portion: '' }).success).toBe(false);
+    expect(foodSchema.safeParse({ ...validFood, waterMl: -1 }).success).toBe(false);
+  });
+});
+
 describe('settingsInputSchema', () => {
   it('normalisiert den Namen und prüft beide Tagesziele', () => {
     expect(settingsInputSchema.parse({ displayName: '  Max  ', dailyCalories: 1800, dailyWaterMl: 2200 })).toEqual({ displayName: 'Max', dailyCalories: 1800, dailyWaterMl: 2200 });
@@ -131,12 +175,31 @@ describe('settingsInputSchema', () => {
 });
 
 describe('parseOfflineExport', () => {
-  it('akzeptiert eine gültige Exportdatei Version 2', () => {
+  it('akzeptiert eine gültige Exportdatei Version 3', () => {
     const parsed = parseOfflineExport(JSON.stringify(validExport));
-    expect(parsed.version).toBe(2);
+    expect(parsed.version).toBe(3);
     expect(parsed.data.entries).toHaveLength(1);
     expect(parsed.data.activities).toHaveLength(1);
     expect(parsed.data.drinks).toHaveLength(1);
+    expect(parsed.data.foods).toHaveLength(1);
+  });
+
+  it('migriert eine Exportdatei Version 2', () => {
+    const previous = {
+      app: 'kalorien',
+      version: 2,
+      exportedAt: validExport.exportedAt,
+      data: {
+        settings: validExport.data.settings,
+        entries: validExport.data.entries,
+        activities: validExport.data.activities,
+        drinks: validExport.data.drinks,
+      },
+    };
+    const parsed = parseOfflineExport(JSON.stringify(previous));
+    expect(parsed.version).toBe(3);
+    expect(parsed.data.drinks).toHaveLength(1);
+    expect(parsed.data.foods).toEqual([]);
   });
 
   it('migriert eine Exportdatei Version 1', () => {
@@ -151,15 +214,16 @@ describe('parseOfflineExport', () => {
       },
     };
     const parsed = parseOfflineExport(JSON.stringify(legacy));
-    expect(parsed.version).toBe(2);
+    expect(parsed.version).toBe(3);
     expect(parsed.data.settings.dailyWaterMl).toBe(2000);
     expect(parsed.data.entries[0]?.waterMl).toBe(0);
     expect(parsed.data.drinks).toEqual([]);
+    expect(parsed.data.foods).toEqual([]);
   });
 
   it('weist beschädigte und fremde Dateien ab', () => {
     expect(() => parseOfflineExport('{')).toThrow('JSON');
     expect(() => parseOfflineExport(JSON.stringify({ ...validExport, app: 'andere-app' }))).toThrow();
-    expect(() => parseOfflineExport(JSON.stringify({ ...validExport, version: 3 }))).toThrow();
+    expect(() => parseOfflineExport(JSON.stringify({ ...validExport, version: 4 }))).toThrow();
   });
 });

@@ -8,6 +8,9 @@ Eine Offline-fähige, installierbare PWA für Laptop und Android. Alle Daten ble
 - Automatischer Mahlzeitenvorschlag und manuelle Auswahl
 - Optionale Erfassung von Protein, Kohlenhydraten und Fett
 - Optionale Flüssigkeitsangabe in ml direkt am Lebensmitteleintrag
+- Lebensmittelkatalog mit Kategorien, Namenssuche und Kategoriefilter
+- Eigene Lebensmittelvorlagen mit Portion, Nährwerten und Wassergehalt
+- Übernahme von Katalogwerten ins Tagebuch mit anschließender Bearbeitungsmöglichkeit
 - Training mit Sportart, optionaler Dauer und manuell erfasstem Kalorienverbrauch
 - Getränke mit Menge, Datum und Uhrzeit
 - Persönliches Kalorien- und Wasserziel sowie optionaler Name
@@ -24,7 +27,7 @@ Eine Offline-fähige, installierbare PWA für Laptop und Android. Alle Daten ble
 
 - Next.js 16 mit statischem Export und React 19
 - TypeScript und responsives CSS
-- IndexedDB für Einträge, Trainingsaktivitäten, Getränke und Einstellungen
+- IndexedDB für Einträge, Trainingsaktivitäten, Getränke, Lebensmittel und Einstellungen
 - Zod-Validierung für Eingaben und Importdateien
 - Vitest und `fake-indexeddb` für automatisierte Tests
 - Eigener Service Worker, App-Manifest und PWA-Icons
@@ -52,6 +55,12 @@ Der Build erstellt die vollständige statische App im Verzeichnis `out/`. Der lo
 
 Das Verzeichnis `out/` kann auch bei einem beliebigen statischen HTTPS-Hosting hochgeladen werden. Ein Node.js-Anwendungsserver, eine Datenbank auf dem Server und API-Routen sind nicht erforderlich. Für Service Worker und PWA-Installation wird HTTPS benötigt; `localhost` ist davon ausgenommen.
 
+## Lebensmittelkatalog
+
+Jede Vorlage enthält einen Namen, eine Kategorie, eine Portionsbezeichnung sowie Kalorien, Makros und Wassergehalt **pro Portion**. Die Suche filtert nach Namen; zusätzlich kann nach Kategorie gefiltert werden.
+
+Über **Ins Tagebuch übernehmen** werden die Werte als Vorlage in ein neues Tagebuchformular kopiert. Dort bleiben sie veränderbar. Die Verknüpfung zur Vorlage ist dabei bewusst locker: Spätere Änderungen am Katalog ändern bereits erfasste Tagebucheinträge nicht nachträglich.
+
 ## Wasserberechnung
 
 Das Wasserziel wird unter **Ziele & Daten** selbst festgelegt; der Standardwert von 2000 ml ist nur ein anpassbarer Startwert und keine individuelle Empfehlung.
@@ -59,15 +68,15 @@ Das Wasserziel wird unter **Ziele & Daten** selbst festgelegt; der Standardwert 
 Für jeden Tag zählt die App zusammen:
 
 - Getränke aus dem Getränkebereich
-- die optionale Flüssigkeitsangabe bei den Lebensmitteleinträgen
+- die Flüssigkeitsangabe bei den Lebensmitteleinträgen, manuell oder aus einer Katalogvorlage
 
-Die Anzeige zeigt Ziel, Getränke, Lebensmittel-Flüssigkeit und die verbleibende Menge. Später kann ein Lebensmittelkatalog diese ml-Werte automatisch voreintragen.
+Die Anzeige zeigt Ziel, Getränke, Lebensmittel-Flüssigkeit und die verbleibende Menge.
 
 ## Lokale Daten und Import/Export
 
-Die IndexedDB-Datenbank heißt `kalorien-offline` und verwendet aktuell Version 2. Beim Öffnen werden lokale Daten aus Version 1 migriert. Das Leeren der Browser-Daten löscht auch diese Daten. Regelmäßige JSON-Exporte dienen daher als Sicherung.
+Die IndexedDB-Datenbank heißt `kalorien-offline` und verwendet aktuell Version 3. Beim Öffnen werden lokale Daten aus Version 1 und 2 migriert. Das Leeren der Browser-Daten löscht auch diese Daten. Regelmäßige JSON-Exporte dienen daher als Sicherung.
 
-Der Export verwendet Formatversion `2` und enthält Einstellungen, Kalorieneinträge, Trainingsaktivitäten, Getränke und Löschmarken. Exportdateien aus Version `1` können weiterhin importiert werden; dabei werden ein Wasserziel von 2000 ml, eine leere Liste für Getränke und `0 ml` bei älteren Lebensmitteleinträgen ergänzt.
+Der Export verwendet Formatversion `3` und enthält Einstellungen, Kalorieneinträge, Trainingsaktivitäten, Getränke, Lebensmittelvorlagen und Löschmarken. Exportdateien aus Version `1` und `2` können weiterhin importiert werden. Fehlende neuere Felder werden dabei mit Standardwerten ergänzt.
 
 Beim Import gilt:
 
@@ -90,7 +99,7 @@ Die GitHub-Actions-CI führt dieselben Schritte aus und prüft zusätzlich, ob s
 
 ## Nächste erweiterbare Bereiche
 
-- Wiederverwendbarer Lebensmittelkatalog mit Kategorien, Suche und automatischen Wasserwerten
+- Mengen- und Portionsfaktoren für Lebensmittelvorlagen
 - Erweiterte Auswertungen für Wasser und Training
 - Nährwert-Erkennung per Foto
 - Barcode-Suche mit einer geeigneten Produktdatenbank
@@ -99,7 +108,7 @@ Die GitHub-Actions-CI führt dieselben Schritte aus und prüft zusätzlich, ob s
 
 ```text
 src/app                 Statische Seiten, Layout, Manifest und Styles
-src/components          Oberflächen und Dialoge
+src/components          Oberflächen, Katalog und Dialoge
 src/lib/offline-db.ts   IndexedDB, Migration, Export und Import-Zusammenführung
 src/lib/use-offline-data.ts  React-Anbindung an den lokalen Datenbestand
 src/lib                 Typen, Validierung und Berechnungsfunktionen
