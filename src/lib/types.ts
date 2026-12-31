@@ -2,15 +2,8 @@ export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 
 export type Meal = (typeof MEALS)[number];
 
-export type User = {
-  id: number;
-  email: string;
-  displayName: string;
-  createdAt: string;
-};
-
 export type Entry = {
-  id: number;
+  id: string;
   name: string;
   calories: number;
   protein: number;
@@ -21,6 +14,7 @@ export type Entry = {
   consumedAt: string;
   createdAt: string;
   updatedAt: string;
+  deletedAt?: string;
 };
 
 export type EntryInput = {
@@ -34,7 +28,52 @@ export type EntryInput = {
   consumedAt: string;
 };
 
-export type Goal = {
+export type Activity = {
+  id: string;
+  name: string;
+  calories: number;
+  durationMinutes: number | null;
+  performedOn: string;
+  performedAt: string;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string;
+};
+
+export type ActivityInput = {
+  name: string;
+  calories: number;
+  durationMinutes: number | null;
+  performedOn: string;
+  performedAt: string;
+};
+
+export type Settings = {
+  displayName: string;
   dailyCalories: number;
   updatedAt: string;
+};
+
+export type SettingsInput = {
+  displayName: string;
+  dailyCalories: number;
+};
+
+export type OfflineData = {
+  settings: Settings;
+  entries: Entry[];
+  activities: Activity[];
+};
+
+export type OfflineExport = {
+  app: 'kalorien';
+  version: 1;
+  exportedAt: string;
+  data: OfflineData;
+};
+
+export type ImportResult = {
+  entries: number;
+  activities: number;
+  settings: boolean;
 };

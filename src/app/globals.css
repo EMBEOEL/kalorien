@@ -419,7 +419,7 @@ svg {
 }
 
 .calorie-summary .text-over {
-  color: #ffd0c4;
+  color: #ffb4ab !important;
 }
 
 .progress-ring {
@@ -1485,7 +1485,22 @@ svg {
 }
 
 .text-over {
-  color: var(--warning) !important;
+  color: var(--danger) !important;
+}
+
+.activity-calories {
+  color: var(--primary) !important;
+}
+
+.data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.data-message {
+  margin-top: 14px;
 }
 
 .settings-grid {

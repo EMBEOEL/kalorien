@@ -44,3 +44,6 @@ jobs:
 
       - name: Produktions-Build
         run: npm run build
+
+      - name: Statischen Export prüfen
+        run: test -f out/index.html && test -f out/manifest.webmanifest && test -f out/sw.js

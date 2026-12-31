@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
-    "start": "next start",
+    "start": "serve out -l tcp://127.0.0.1:3000 --no-port-switching",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -27,6 +27,8 @@
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
+    "fake-indexeddb": "^6.2.9",
+    "serve": "^14.2.8",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   }

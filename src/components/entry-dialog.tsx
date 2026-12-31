@@ -2,20 +2,21 @@
 
 import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
 import { Icon } from '@/components/icon';
-import { api, type EntryResponse } from '@/lib/client-api';
-import { currentTime } from '@/lib/date';
+import { currentTime, todayKey } from '@/lib/date';
 import { MEAL_LABELS, MEAL_ORDER } from '@/lib/nutrition';
-import type { Entry, Meal } from '@/lib/types';
+import type { Entry, EntryInput, Meal } from '@/lib/types';
+import { entrySchema } from '@/lib/validation';
 
 type EntryDialogProps = {
   entry: Entry | null;
   defaultDate: string;
   defaultMeal: Meal;
   onClose: () => void;
+  onSave: (input: EntryInput, existing: Entry | null) => Promise<Entry>;
   onSaved: (entry: Entry) => void;
 };
 
-export function EntryDialog({ entry, defaultDate, defaultMeal, onClose, onSaved }: EntryDialogProps) {
+export function EntryDialog({ entry, defaultDate, defaultMeal, onClose, onSave, onSaved }: EntryDialogProps) {
   const [name, setName] = useState(entry?.name ?? '');
   const [calories, setCalories] = useState(entry ? String(entry.calories) : '');
   const [protein, setProtein] = useState(entry ? String(entry.protein) : '');
@@ -44,7 +45,7 @@ export function EntryDialog({ entry, defaultDate, defaultMeal, onClose, onSaved 
     event.preventDefault();
     setSubmitting(true);
     setError('');
-    const payload = {
+    const parsed = entrySchema.safeParse({
       name,
       calories: Number(calories),
       protein: Number(protein || 0),
@@ -53,13 +54,14 @@ export function EntryDialog({ entry, defaultDate, defaultMeal, onClose, onSaved 
       meal,
       consumedOn,
       consumedAt,
-    };
+    });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? 'Bitte prüfe deine Eingaben.');
+      setSubmitting(false);
+      return;
+    }
     try {
-      const result = await api<EntryResponse>(entry ? `/api/entries/${entry.id}` : '/api/entries', {
-        method: entry ? 'PATCH' : 'POST',
-        body: JSON.stringify(payload),
-      });
-      onSaved(result.entry);
+      onSaved(await onSave(parsed.data, entry));
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Der Eintrag konnte nicht gespeichert werden.');
       setSubmitting(false);
@@ -106,13 +108,13 @@ export function EntryDialog({ entry, defaultDate, defaultMeal, onClose, onSaved 
             </div>
           </fieldset>
           <div className="form-grid form-grid-two">
-            <label className="field"><span>Datum</span><input type="date" value={consumedOn} onChange={(event) => setConsumedOn(event.target.value)} required /></label>
+            <label className="field"><span>Datum</span><input type="date" value={consumedOn} max={todayKey()} onChange={(event) => setConsumedOn(event.target.value)} required /></label>
             <label className="field"><span>Uhrzeit</span><input type="time" value={consumedAt} onChange={(event) => setConsumedAt(event.target.value)} required /></label>
           </div>
           {error && <div className="form-error" role="alert">{error}</div>}
           <div className="dialog-actions">
             <button className="button button-secondary" type="button" onClick={onClose} disabled={submitting}>Abbrechen</button>
-            <button className="button button-primary" type="submit" disabled={submitting}><Icon name="check" size={18} />{submitting ? 'Speichern …' : 'Eintrag speichern'}</button>
+            <button className="button button-primary" type="submit" disabled={submitting}><Icon name="check" size={18} />{submitting ? 'Speichern …' : 'Lokal speichern'}</button>
           </div>
         </form>
       </section>

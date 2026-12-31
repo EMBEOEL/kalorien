@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { lastDateKeys, shiftDateKey, toDateKey } from '@/lib/date';
-import { calculateTotals, formatMacro } from '@/lib/nutrition';
+import { calculateRemainingCalories, calculateTotals, formatMacro } from '@/lib/nutrition';
 import type { Entry } from '@/lib/types';
 
 function entry(calories: number, protein: number, carbs: number, fat: number): Entry {
   return {
-    id: calories,
+    id: `entry-${calories}`,
     name: 'Test',
     calories,
     protein,
@@ -42,6 +42,12 @@ describe('Nährwertfunktionen', () => {
       carbs: 70,
       fat: 25,
     });
+  });
+
+  it('berechnet Bedarf minus Verzehr plus Training', () => {
+    expect(calculateRemainingCalories(2000, 1800, 200)).toBe(400);
+    expect(calculateRemainingCalories(2000, 2300, 100)).toBe(-200);
+    expect(calculateRemainingCalories(2000, 2300, 300)).toBe(0);
   });
 
   it('formatiert ganze und gebrochene Makrowerte', () => {

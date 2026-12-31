@@ -1,46 +1,65 @@
 # Kalorien
 
-Eine installierbare, responsive Kalorien-PWA für Laptop und Android. Ein gemeinsames Backend synchronisiert Tagebuch und Tagesziel über dasselbe Benutzerkonto auf allen Geräten.
+Eine Offline-fähige, installierbare Kalorien-PWA für Laptop und Android. Alle Daten bleiben lokal im Browser; ein Konto oder Anwendungs-Backend ist nicht erforderlich.
 
-## Funktionen
+## Aktuell enthalten
 
-- Registrierung und Anmeldung mit E-Mail-Adresse und Passwort
-- Kalorien-Tagebuch nach Datum und Mahlzeit
+- Kalorien-Tagebuch für Frühstück, Mittagessen, Abendessen und Snacks
+- Automatischer Mahlzeitenvorschlag und manuelle Auswahl
 - Optionale Erfassung von Protein, Kohlenhydraten und Fett
-- Einträge erstellen, bearbeiten und löschen
-- Persönliches tägliches Kalorienziel
-- Tagesbilanz mit Restkalorien, Fortschritt und Makroübersicht
+- Training mit Sportart, optionaler Dauer und manuell erfasstem Kalorienverbrauch
+- Startseitenrechnung: **Kalorienbedarf − Verzehr + Training = verbleibende Kalorien**
+- Negative Restwerte mit Minuszeichen und roter Markierung
+- Persönliches Kalorienziel und optionaler Name
 - Sieben-Tage-Diagramm und 30-Tage-Verlauf
-- Automatische Synchronisation beim Öffnen, bei Fokus und nach Änderungen
-- Installation als PWA auf Android und desktopfähigen Browsern
-- Responsive Oberfläche mit mobiler Navigation
+- Lokale Speicherung in IndexedDB
+- JSON-Export und -Import zur Sicherung und Übertragung auf andere Geräte
+- Statischer Export ohne API oder Server-Anwendung
+- Service Worker für die Offline-Nutzung nach dem ersten Laden
 
 ## Technologie
 
-- Next.js 16 mit App Router und React 19
-- TypeScript und eigenes responsives CSS
-- SQLite über `node:sqlite`
-- Passwort-Hashes mit `scrypt`, zufällige Session-Token und HTTP-only-Cookies
-- Zod-Validierung und parametrisierte SQL-Abfragen
-- Vitest für Unit- und Repository-Tests
-- Eigener Service Worker für App-Shell und statische Dateien
+- Next.js 16 mit statischem Export und React 19
+- TypeScript und responsives CSS
+- IndexedDB für Einträge, Trainingsaktivitäten und Einstellungen
+- Zod-Validierung für Eingaben und Importdateien
+- Vitest und `fake-indexeddb` für automatisierte Tests
+- Eigener Service Worker, App-Manifest und PWA-Icons
 
 ## Lokal starten
 
-Voraussetzung ist Node.js 22.24 oder neuer. Node.js 24 wird empfohlen.
+Node.js 24 wird empfohlen.
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-Danach ist die App unter [http://localhost:3000](http://localhost:3000) erreichbar. Beim ersten Start wird automatisch die SQLite-Datenbank unter `data/kalorien.db` angelegt. Über „Registrieren“ wird das erste Konto erstellt.
+Danach ist die App unter [http://localhost:3000](http://localhost:3000) erreichbar. Der Entwicklungsserver bindet ausschließlich an `127.0.0.1`.
 
-Ein anderer Datenbankpfad kann über die Umgebungsvariable `DATABASE_PATH` gesetzt werden:
+## Statischen Build erzeugen
 
 ```bash
-DATABASE_PATH=/pfad/zu/kalorien.db npm run dev
+npm ci
+npm run build
+npm start
 ```
+
+Der Build erstellt die vollständige statische App im Verzeichnis `out/`. Der lokale Preview-Server ist unter [http://127.0.0.1:3000](http://127.0.0.1:3000) erreichbar und bindet nur an Loopback.
+
+Das Verzeichnis `out/` kann auch bei einem beliebigen statischen HTTPS-Hosting hochgeladen werden. Ein Node.js-Anwendungsserver, eine Datenbank auf dem Server und API-Routen sind nicht erforderlich. Für Service Worker und PWA-Installation wird HTTPS benötigt; `localhost` ist davon ausgenommen.
+
+## Lokale Daten und Import/Export
+
+Die IndexedDB-Datenbank heißt `kalorien-offline`. Sie enthält Einstellungen, Kalorieneinträge und Trainingsaktivitäten. Das Leeren der Browser-Daten löscht auch diese Daten. Regelmäßige JSON-Exporte dienen daher als Sicherung.
+
+Der Export enthält die Formatversion `1`, alle Datensätze und Löschmarken. Beim Import gilt:
+
+- Datensätze werden anhand ihrer ID zusammengeführt.
+- Bei gleicher ID wird die jüngere `updatedAt`-Änderung übernommen.
+- Löschungen werden über Löschmarken übertragen.
+- Ein erneuter Import derselben Datei erzeugt keine Duplikate.
+- Ungültige oder fremde JSON-Dateien werden abgelehnt.
 
 ## Prüfungen
 
@@ -51,43 +70,23 @@ npm run typecheck
 npm run build
 ```
 
-## Synchronisation und Offline-Verhalten
+Die GitHub-Actions-CI führt dieselben Schritte aus und prüft zusätzlich, ob statische App-, Manifest- und Service-Worker-Dateien erzeugt wurden.
 
-Alle Geräte müssen dieselbe bereitgestellte App-URL und dasselbe Konto verwenden. Die JSON-API unter `/api` liest und schreibt die Daten in der zentralen SQLite-Datenbank.
+## Nächste erweiterbare Bereiche
 
-Der Service Worker speichert ausschließlich die App-Shell, Icons und statische Assets. API-Antworten und persönliche Daten werden nicht im Cache abgelegt. Bereits geladene Daten bleiben bei einem kurzen Verbindungsverlust sichtbar; neue oder geänderte Einträge benötigen eine Internetverbindung. Eine Offline-Warteschlange ist derzeit nicht enthalten.
-
-Für die Installation über das Browsermenü „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen. Außerhalb von `localhost` ist HTTPS erforderlich.
-
-## Produktionsbetrieb
-
-Die App benötigt einen dauerhaft laufenden Node.js-Server und einen persistenten Datenträger. Ein rein statisches Hosting oder eine serverless Plattform mit flüchtigem Dateisystem ist nicht geeignet.
-
-```bash
-npm ci
-npm run build
-npm start
-```
-
-Für den Produktivbetrieb werden zusätzlich benötigt:
-
-- HTTPS über einen Reverse Proxy
-- ein persistenter Pfad für `DATABASE_PATH`, beispielsweise `/var/lib/kalorien/kalorien.db`
-- regelmäßige Backups der SQLite-Datei einschließlich WAL-Dateien
-- Rate-Limiting für Anmelde- und Registrierungs-Endpunkte
-
-In der Produktion werden Session-Cookies automatisch als `Secure` gesetzt.
+- Wasserbilanz einschließlich Flüssigkeit aus Lebensmitteln
+- Wiederverwendbarer Lebensmittelkatalog mit Kategorien und Suche
+- Erweiterte Auswertungen für Wasser und Training
+- Nährwert-Erkennung per Foto
+- Barcode-Suche mit einer geeigneten Produktdatenbank
 
 ## Projektstruktur
 
 ```text
-src/app/api          Authentifizierung, Einträge und Tagesziel als Route Handlers
-src/app              Layout, Seite, Manifest und globale Styles
-src/components       Responsive Oberflächen und Dialoge
-src/lib              Datenbank, Repository, Authentifizierung und Validierung
-public               Service Worker und PWA-Icons
+src/app                 Statische Seiten, Layout, Manifest und Styles
+src/components          Oberflächen und Dialoge
+src/lib/offline-db.ts   IndexedDB, Export und Import-Zusammenführung
+src/lib/use-offline-data.ts  React-Anbindung an den lokalen Datenbestand
+src/lib                 Typen, Validierung und Berechnungsfunktionen
+public                  Service Worker und PWA-Icons
 ```
-
-## Bekannte Grenzen des MVPs
-
-E-Mail-Bestätigung, Passwort-Zurücksetzen, Konto-Löschung, Offline-Warteschlange und Rate-Limiting sind noch nicht umgesetzt. Vor einem öffentlichen Produktivbetrieb sollten diese Punkte sowie Monitoring und ein Backup-Konzept ergänzt werden.
